@@ -11,6 +11,7 @@ Goal: record a sound on any device, analyze it, transcribe any speech, and save 
 | 5 | Environment check accepts rustup from any install location (macOS Homebrew rustup), CI green on Ubuntu, macOS and Windows | 🏁 | v0.0.5 |
 | 6 | Tests run on the user's machine (required before any merge) | 🪬 | – |
 | 7 | Try recording, transcription and download on a real phone | 🪬 | – |
+| 8 | Add the public commit message and sprint procedures in docs/procedures | ✅ | – |
 
 Unplanned work gets added here as a new task before it's committed.
 
