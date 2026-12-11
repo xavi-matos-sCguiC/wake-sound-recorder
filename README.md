@@ -16,3 +16,11 @@ Setting it as an alarm:
 - **iPhone:** open the WAV in GarageBand, Share › Ringtone, then Clock › Alarm › Sound.
 
 Microphone access needs a secure (https) address, which GitHub Pages provides.
+
+## Hosting on your own server (HostArmada, Ubuntu)
+
+The whole app is one static file, `index.html`, with no build step and no server code. It works the same on desktop and mobile browsers.
+
+1. Copy `index.html` into a folder your web server serves, for example `/var/www/wake-sound/` (Apache or nginx), or `public_html/wake-sound/` if you use cPanel.
+2. Serve it over **https** (for example a Let's Encrypt certificate via `certbot`). Without https, browsers will block the microphone.
+3. Open `https://<your-domain>/wake-sound/` and tap **Record**.
