@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wake sound recorder</title>
+<meta name="claude:search" content="A phone-friendly tool for turning a recorded sound into a morning alarm. Load a recording, see its waveform, spectrogram and frequency spectrum, read its pitch, loudness and brightness, and get a checklist on whether it will wake you. Trim it, fade it in, loop it, normalize it and save it as a WAV alarm tone. Like a tiny audio editor and analyzer.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful, practical, early-morning; a tool that opens mid-use
+   IDEA: a bedside clock radio at sunrise; readouts like an alarm clock face
+   PICTURE: the waveform of your sound, large, with trim handles, on a plum screen
+   COLOUR and TYPE: sunrise coral field, deep plum screens, sun-yellow accent; Chakra Petch readouts + Outfit
+   LAYOUT: coral header band, waveform screen, readout row, spectrum views, verdict, prepare-and-save */
+:root{color-scheme:light dark;--bg:light-dark(#fff6ef,#1a0f1c);--ink:light-dark(#2a1530,#fbe9df);--soft:light-dark(#6d5560,#c9adb6);--coral:light-dark(#ff6b4a,#e8553a);--plum:#2a1530;--sun:#ffd23f;--card:light-dark(#ffffff,#26172a);--line:light-dark(#f0d9cc,#3d2a40);--ok:light-dark(#1f8a4c,#5fd08f);--warn:light-dark(#b5560c,#ffb35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1,h2{font-family:"Chakra Petch",Outfit,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:24px;margin-bottom:12px}.note{color:var(--soft);font-size:14px}
+button,select,.btn{font:600 16px Outfit,sans-serif;min-height:44px;border-radius:12px;padding:10px 18px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible,.btn:focus-within,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--coral);color:#fff}
+header h1{font-size:clamp(34px,6vw,52px)}
+header p{max-width:60ch;margin:10px 0 18px;font-size:17px}
+.load{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn.big{background:var(--sun);color:var(--plum);border-color:var(--plum);font-size:18px;padding:12px 22px;display:inline-flex;align-items:center;gap:10px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+#rec.on{background:#fff;color:var(--coral);border-color:#fff}
+#status{font-weight:500}
+</style>
+<header class="band"><div class="wrap">
+  <h1>Wake sound recorder</h1>
+  <p>Record a sound right here, and see whether it will get you out of bed. Then trim, fade, loop and save it as an alarm tone.</p>
+  <div class="load">
+    <label class="btn big"><button id="rec" class="btn big" type="button">Record</button><label class="btn"><input id="file" type="file" accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg">Or choose a file</label>
+    <span id="status">No sound loaded yet.</span>
+  </div>
+</div></header>
+
+<style>
+.screen{background:var(--plum);border-radius:20px;padding:16px;color:#fbe9df;box-shadow:0 18px 40px -24px #2a1530}
+.fig{position:relative;min-height:220px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.trim{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.trim label{font-size:14px;display:grid;gap:2px}
+input[type=range]{width:100%;height:44px;accent-color:var(--sun)}
+.empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c9adb6;padding:20px}
+</style>
+<section class="band"><div class="wrap">
+  <div class="screen">
+    <div class="fig" id="wfig"><canvas id="wave"></canvas><div class="empty" id="wempty">Your waveform shows up here.<br>Tap Record and allow the microphone. This page never asks for the camera.</div></div>
+    <div class="trim">
+      <label>Start <span id="tsv">0.00 s</span><input id="ts" type="range" min="0" max="1" step="0.01" value="0" disabled></label>
+      <label>End <span id="tev">0.00 s</span><input id="te" type="range" min="0" max="1" step="0.01" value="1" disabled></label>
+    </div>
+  </div>
+</div></section>
+
+<style>
+.readouts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.ro{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.ro b{display:block;font:700 clamp(26px,4vw,34px)/1.1 "Chakra Petch",sans-serif;white-space:nowrap}
+.ro span{font-size:14px;color:var(--soft)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What's in it</h2>
+  <div class="readouts" id="ro"></div>
+</div></section>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.two .fig{min-height:230px}
+.cap{font-size:14px;color:#c9adb6;margin:8px 0 0}
+.bands{display:grid;gap:8px;margin-top:12px}
+.brow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px}
+.bar{height:12px;border-radius:6px;background:#3d2a40;overflow:hidden}.bar i{display:block;height:100%;background:var(--sun)}
+.brow em{font-style:normal;text-align:right;white-space:nowrap}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>How it sounds, drawn</h2>
+  <div class="two">
+    <div class="screen"><div class="fig"><canvas id="spg"></canvas></div><p class="cap">Spectrogram: time left to right, pitch low to high (50 Hz–12 kHz). Brighter means louder.</p></div>
+    <div class="screen"><div class="fig"><canvas id="spc"></canvas></div><p class="cap">Average spectrum. The yellow marker is the strongest frequency.</p>
+      <div class="bands" id="bands"></div></div>
+  </div>
+</div></section>
+
+<style>
+.verdict{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.verdict li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 44px;position:relative}
+.verdict li::before{content:"";position:absolute;left:16px;top:18px;width:14px;height:14px;border-radius:50%;background:var(--ok)}
+.verdict li.warn::before{background:var(--warn)}
+.verdict strong{display:block}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Will it wake you?</h2>
+  <ul class="verdict" id="verdict"><li class="warn"><strong>Load a sound to get a verdict</strong><span class="note">Checks length, how fast it starts, loudness, distortion and how well it cuts through on a phone speaker.</span></li></ul>
+</div></section>
+
+<style>
+.prep{background:var(--card);border:2px solid var(--ink);border-radius:20px;padding:18px;display:grid;gap:14px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.opts label{display:grid;gap:4px;font-size:14px;font-weight:500}
+.chk{display:flex!important;align-items:center;gap:10px;min-height:44px}
+.chk input{width:22px;height:22px;accent-color:var(--coral)}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+#save{background:var(--coral);color:#fff;border-color:var(--coral)}
+#outinfo{font-size:14px;color:var(--soft)}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Make it an alarm</h2>
+  <div class="prep">
+    <div class="opts">
+      <label class="chk"><input type="checkbox" id="norm" checked>Make it as loud as it can go cleanly</label>
+      <label>Fade in<select id="fade"><option value="0">No fade, start at full volume</option><option value="2">2 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds (gentle)</option></select></label>
+      <label>Loop to fill<select id="loop"><option value="0">Don't loop</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option></select></label>
+    </div>
+    <div class="acts">
+      <button id="play" disabled>Preview alarm</button>
+      <button id="stop" disabled>Stop</button>
+      <button id="save" disabled>Save as WAV</button>
+    </div>
+    <div id="outinfo">Uses only the trimmed part above.</div>
+  </div>
+  <p class="note"><strong>Setting it as your alarm.</strong> Android: open Clock, tap the alarm, tap its sound, then use the add or "your sounds" option and pick the saved file. iPhone: alarms only use ringtones, so open the file in GarageBand, then Share › Ringtone, and it will appear under Clock › Alarm › Sound.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let ac=null,buf=null,mono=null,sr=44100,sel=[0,1],src=null,an=null,timer=0;
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const db=v=>v>0?20*Math.log10(v):-Infinity;
+const fmtDb=v=>isFinite(v)?v.toFixed(1)+' dB':'silent';
+
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+ for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const p=i+k,q=p+len/2,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+function spectrum(x,start,N,win){const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=(x[start+i]||0)*win[i];fft(re,im);const m=new Float64Array(N/2);for(let i=0;i<N/2;i++)m[i]=Math.hypot(re[i],im[i]);return m}
+const hann=N=>Float64Array.from({length:N},(_,i)=>.5-.5*Math.cos(2*Math.PI*i/(N-1)));
+
+function sizeCanvas(c){const r=c.getBoundingClientRect(),d=window.devicePixelRatio||1;c.width=Math.max(1,Math.round(r.width*d));c.height=Math.max(1,Math.round(r.height*d));const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,r.width,r.height]}
+
+function drawWave(){const[g,W,H]=sizeCanvas($('wave'));g.clearRect(0,0,W,H);if(!mono)return;
+ const n=mono.length,mid=H/2,dur=buf.duration;
+ g.fillStyle='#ff6b4a';for(let x=0;x<W;x++){const a=Math.floor(x/W*n),b=Math.min(n,Math.floor((x+1)/W*n));let lo=0,hi=0;for(let i=a;i<b;i++){const v=mono[i];if(v<lo)lo=v;if(v>hi)hi=v}g.fillRect(x,mid-hi*mid*.92,1,Math.max(1,(hi-lo)*mid*.92))}
+ const x0=sel[0]/dur*W,x1=sel[1]/dur*W;g.fillStyle='rgba(26,15,28,.72)';g.fillRect(0,0,x0,H);g.fillRect(x1,0,W-x1,H);
+ g.fillStyle='#ffd23f';g.fillRect(x0-1,0,3,H);g.fillRect(x1-1,0,3,H);
+ g.fillStyle='#c9adb6';g.font='12px Outfit,sans-serif';g.fillText('0 s',4,H-6);const t=dur.toFixed(1)+' s';g.fillText(t,W-g.measureText(t).width-4,H-6)}
+
+function ramp(t){t=Math.max(0,Math.min(1,t));const s=[[42,21,48],[122,36,90],[255,107,74],[255,210,63],[255,248,220]];const p=t*(s.length-1),i=Math.min(s.length-2,Math.floor(p)),f=p-i;return s[i].map((v,k)=>Math.round(v+(s[i+1][k]-v)*f))}
+
+function drawSpectrogram(seg){const[g,W,H]=sizeCanvas($('spg'));g.clearRect(0,0,W,H);if(!seg||seg.length<1024)return;
+ const N=1024,w=hann(N),cols=Math.min(Math.floor(W),360),rows=Math.min(Math.floor(H),200),fmax=Math.min(12000,sr/2),fmin=50;
+ const img=g.createImageData(cols,rows),hop=Math.max(1,Math.floor((seg.length-N)/cols));
+ for(let c=0;c<cols;c++){const m=spectrum(seg,c*hop,N,w);for(let r=0;r<rows;r++){const f=fmin*Math.pow(fmax/fmin,1-r/(rows-1)),bin=Math.min(N/2-1,Math.round(f/sr*N));const v=(db(m[bin]/N*4)+90)/80;const[R,G,B]=ramp(v);const o=(r*cols+c)*4;img.data[o]=R;img.data[o+1]=G;img.data[o+2]=B;img.data[o+3]=255}}
+ const off=document.createElement('canvas');off.width=cols;off.height=rows;off.getContext('2d').putImageData(img,0,0);g.imageSmoothingEnabled=true;g.drawImage(off,0,0,W,H);
+ g.fillStyle='rgba(251,233,223,.85)';g.font='12px Outfit,sans-serif';[100,1000,10000].forEach(f=>{if(f>fmax)return;const y=(1-Math.log(f/fmin)/Math.log(fmax/fmin))*H;g.fillText(f>=1000?f/1000+' kHz':f+' Hz',4,Math.min(H-4,Math.max(12,y+4)))})}
+
+function drawSpectrum(avg,peakF){const[g,W,H]=sizeCanvas($('spc'));g.clearRect(0,0,W,H);if(!avg)return;
+ const N=avg.length*2,fmin=50,fmax=Math.min(12000,sr/2),X=f=>Math.log(f/fmin)/Math.log(fmax/fmin)*W;
+ let mx=-200;avg.forEach(v=>{const d=db(v);if(d>mx)mx=d});
+ g.beginPath();g.moveTo(0,H);for(let x=0;x<W;x++){const f=fmin*Math.pow(fmax/fmin,x/W),b=Math.min(avg.length-1,Math.round(f/sr*N));const d=Math.max(0,(db(avg[b])-mx+70)/70);g.lineTo(x,H-d*(H-16))}g.lineTo(W,H);g.closePath();g.fillStyle='rgba(255,107,74,.8)';g.fill();
+ if(peakF){const x=X(peakF);g.fillStyle='#ffd23f';g.fillRect(x-1,0,3,H)}
+ g.fillStyle='rgba(251,233,223,.85)';g.font='12px Outfit,sans-serif';[100,1000,10000].forEach(f=>{if(f>fmax)return;const x=X(f);g.fillText(f>=1000?f/1000+'k':String(f),Math.min(W-26,x+3),12)})}
+
+function noteOf(f){if(!f)return'–';const n=Math.round(12*Math.log2(f/440)+69);return NOTES[(n%12+12)%12]+(Math.floor(n/12)-1)}
+
+function analyze(){if(!mono)return;
+ const a=Math.floor(sel[0]*sr),b=Math.floor(sel[1]*sr),seg=mono.subarray(a,b),n=seg.length;if(n<2048){$('status').textContent='Selection is too short to analyze. Widen the trim.';return}
+ let peak=0,sum=0,clip=0;for(let i=0;i<n;i++){const v=Math.abs(seg[i]);if(v>peak)peak=v;sum+=v*v;if(v>=.999)clip++}
+ const rms=Math.sqrt(sum/n),thr=peak*.1;let lead=0;while(lead<n&&Math.abs(seg[lead])<thr)lead++;let tail=n-1;while(tail>0&&Math.abs(seg[tail])<thr)tail--;
+ const N=4096,w=hann(N),frames=Math.min(60,Math.max(1,Math.floor((n-N)/(N/2)))),step=Math.max(1,Math.floor((n-N)/frames)),avg=new Float64Array(N/2);
+ for(let k=0;k<frames;k++){const m=spectrum(seg,k*step,N,w);for(let i=0;i<N/2;i++)avg[i]+=m[i]*m[i]/frames}
+ for(let i=0;i<N/2;i++)avg[i]=Math.sqrt(avg[i]);
+ let pb=0,pv=0,cs=0,ms=0;const bandE=[0,0,0,0],edges=[300,2000,6000];
+ for(let i=1;i<N/2;i++){const f=i*sr/N,v=avg[i];if(f>=40&&v>pv){pv=v;pb=i}cs+=f*v;ms+=v;const e=v*v,bi=f<edges[0]?0:f<edges[1]?1:f<edges[2]?2:3;bandE[bi]+=e}
+ let pf=0;if(pb>0&&pb<N/2-1){const A=avg[pb-1],B=avg[pb],C=avg[pb+1],d=.5*(A-C)/(A-2*B+C||1);pf=(pb+d)*sr/N}
+ const cen=ms?cs/ms:0,tot=bandE.reduce((s,v)=>s+v,0)||1,share=bandE.map(v=>v/tot),dur=n/sr,gain=peak>0?db(.891/peak):0;
+ an={seg,avg,peak,rms,clip:clip/n,lead:lead/sr,tailGap:(n-1-tail)/sr,pf,cen,share,dur,gain};
+ const ro=[['Length',dur.toFixed(1)+' s','of '+buf.duration.toFixed(1)+' s recorded'],['Strongest pitch',pf?Math.round(pf)+' Hz':'–','about '+noteOf(pf)],['Brightness',(cen/1000).toFixed(2)+' kHz','spectral centre'],['Peak level',fmtDb(db(peak)),'0 dB is the maximum'],['Average loudness',fmtDb(db(rms)),'RMS'],['Starts after',an.lead.toFixed(2)+' s','of quiet at the start']];
+ $('ro').innerHTML=ro.map(r=>`<div class="ro"><span>${r[0]}</span><b>${r[1]}</b><span>${r[2]}</span></div>`).join('');
+ const names=['Bass, under 300 Hz','Mid, 300 Hz–2 kHz','Presence, 2–6 kHz','Air, above 6 kHz'];
+ $('bands').innerHTML=share.map((s,i)=>`<div class="brow"><span>${names[i]}</span><div class="bar"><i style="width:${(s*100).toFixed(1)}%"></i></div><em>${Math.round(s*100)}%</em></div>`).join('');
+ drawSpectrogram(seg);drawSpectrum(avg,pf);verdict();outInfo()}
+
+function verdict(){const a=an,L=[];
+ L.push(a.dur<3?['warn','Short clip','Under 3 seconds. Looping it (below) will keep it going until you wake.']:a.dur>60?['warn','Long clip','Over a minute. Trim to the best part so the start is what wakes you.']:['ok','Good length',a.dur.toFixed(1)+' s works well as an alarm, and loops cleanly.']);
+ L.push(a.lead>.5?['warn','Slow start',a.lead.toFixed(2)+' s of near-silence before the sound. Drag the start handle right.']:['ok','Starts right away','The sound begins within half a second.']);
+ const r=db(a.rms);L.push(r<-26?['warn','On the quiet side','Average '+fmtDb(r)+'. Keep "as loud as it can go cleanly" on; it adds about '+Math.max(0,a.gain).toFixed(0)+' dB.']:['ok','Loud enough','Average '+fmtDb(r)+'.']);
+ L.push(a.clip>.001?['warn','Some distortion',(a.clip*100).toFixed(2)+'% of samples hit the ceiling. Re-recording a bit farther from the mic will sound cleaner.']:['ok','Clean, no clipping','Nothing hits the ceiling.']);
+ const c=a.cen;L.push(a.share[0]>.6?['warn','Mostly bass','Phone speakers barely play below 300 Hz, so this may sound weak on your phone.']:c<800?['warn','Soft and warm','Brightness '+(c/1000).toFixed(2)+' kHz. Gentle, but might not cut through deep sleep.']:c>5000?['warn','Very bright','Brightness '+(c/1000).toFixed(1)+' kHz. Effective, but may feel harsh; a fade-in helps.']:['ok','Cuts through','Most energy sits where ears are most sensitive (1–5 kHz).']);
+ $('verdict').innerHTML=L.map(([k,t,d])=>`<li class="${k==='warn'?'warn':''}"><strong>${t}</strong><span class="note">${d}</span></li>`).join('')}
+
+function render(){const a=an;if(!a)return null;const seg=a.seg,len=seg.length,target=Math.max(len,Math.round(+$('loop').value*sr)),out=new Float32Array(target),ed=Math.min(Math.floor(.005*sr),len>>2);
+ for(let o=0;o<target;o+=len){for(let i=0;i<len&&o+i<target;i++){let v=seg[i];if(i<ed)v*=i/ed;else if(i>len-ed)v*=(len-i)/ed;out[o+i]=v}}
+ let pk=0;for(let i=0;i<target;i++){const v=Math.abs(out[i]);if(v>pk)pk=v}
+ const g=$('norm').checked&&pk>0?.891/pk:1,fd=Math.floor(+$('fade').value*sr);
+ for(let i=0;i<target;i++)out[i]*=g*(i<fd?i/fd:1);return out}
+
+function outInfo(){if(!an)return;const t=Math.max(an.dur,+$('loop').value),kb=Math.round(t*sr*2/1024);$('outinfo').textContent=`Alarm will be ${t.toFixed(1)} s long, mono WAV, about ${kb>1024?(kb/1024).toFixed(1)+' MB':kb+' KB'}.`}
+
+function wav(x){const n=x.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),s=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+ s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVE');s(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++){const c=Math.max(-1,Math.min(1,x[i]));v.setInt16(44+i*2,c<0?c*32768:c*32767,true)}return new Blob([b],{type:'audio/wav'})}
+
+function stop(){if(src){try{src.stop()}catch(e){}src=null}$('stop').disabled=true}
+
+$('file').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(f)load(f,f.name)});
+
+let mr=null,stream=null,chunks=[],t0=0,tick=0;
+$('rec').addEventListener('click',async()=>{
+ if(mr&&mr.state==='recording'){mr.stop();return}
+ ac=ac||new(window.AudioContext||window.webkitAudioContext)();try{await ac.resume()}catch(e){}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){$('status').textContent='This browser cannot record. Try Chrome or Safari, or choose a file.';return}
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false})}
+ catch(e){$('status').textContent=e&&e.name==='NotAllowedError'?'Microphone access was blocked. Allow it for this site in your browser settings, then tap Record again.':'No microphone was found.';return}
+ chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+ mr.onstop=()=>{clearInterval(tick);stream.getTracks().forEach(t=>t.stop());$('rec').classList.remove('on');$('rec').textContent='Record again';const secs=((Date.now()-t0)/1000).toFixed(1);load(new Blob(chunks,{type:mr.mimeType||'audio/webm'}),'your recording ('+secs+' s)')};
+ mr.start();t0=Date.now();$('rec').classList.add('on');$('rec').textContent='Stop';
+ tick=setInterval(()=>{const s=(Date.now()-t0)/1000;$('status').textContent='Recording… '+s.toFixed(1)+' s (tap Stop when done)';if(s>=120)mr.stop()},100)});
+
+async function load(blob,name){stop();$('status').textContent='Reading '+name+'…';
+ try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const ab=await blob.arrayBuffer();buf=await new Promise((ok,no)=>{const p=ac.decodeAudioData(ab,ok,no);if(p&&p.then)p.then(ok,no)})}
+ catch(err){$('status').textContent="Couldn't read that audio. Record again, or choose an MP3, M4A or WAV file.";return}
+ sr=buf.sampleRate;mono=new Float32Array(buf.length);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)mono[i]+=d[i]/buf.numberOfChannels}
+ const d=+buf.duration.toFixed(2);sel=[0,d];['ts','te'].forEach(id=>{$(id).max=d;$(id).disabled=false});$('ts').value=0;$('te').value=d;$('tsv').textContent='0.00 s';$('tev').textContent=d.toFixed(2)+' s';
+ $('wempty').hidden=true;$('status').textContent='Loaded: '+name;['play','save'].forEach(id=>$(id).disabled=false);drawWave();analyze()}
+
+function onTrim(){let s=+$('ts').value,t=+$('te').value;if(t-s<.2){if(this.id==='ts')s=Math.max(0,t-.2);else t=Math.min(buf.duration,s+.2);$('ts').value=s;$('te').value=t}
+ sel=[s,t];$('tsv').textContent=s.toFixed(2)+' s';$('tev').textContent=t.toFixed(2)+' s';drawWave();clearTimeout(timer);timer=setTimeout(analyze,250)}
+$('ts').addEventListener('input',onTrim);$('te').addEventListener('input',onTrim);
+$('loop').addEventListener('change',outInfo);
+
+$('play').addEventListener('click',async()=>{const out=render();if(!out)return;stop();try{if(ac.state==='suspended')await ac.resume();const b=ac.createBuffer(1,out.length,sr);b.copyToChannel?b.copyToChannel(out,0):b.getChannelData(0).set(out);src=ac.createBufferSource();src.buffer=b;src.connect(ac.destination);src.onended=()=>{$('stop').disabled=true};src.start();$('stop').disabled=false}catch(e){$('outinfo').textContent='Playback was blocked. Tap Preview again.'}});
+$('stop').addEventListener('click',stop);
+
+$('save').addEventListener('click',()=>{const out=render();if(!out)return;const u=URL.createObjectURL(wav(out)),l=document.createElement('a');l.href=u;l.download='wake-sound.wav';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('outinfo').textContent='Saved wake-sound.wav to your downloads.'});
+
+const ro2=new ResizeObserver(()=>{drawWave();if(an){drawSpectrogram(an.seg);drawSpectrum(an.avg,an.pf)}});ro2.observe($('wfig'));
+}
+</script>
+</body>
+</html>
