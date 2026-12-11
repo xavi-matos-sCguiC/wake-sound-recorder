@@ -8,7 +8,7 @@ Goal: record a sound on any device, analyze it, transcribe any speech, and save 
 | 2 | Self-hosting steps for an Ubuntu server (HostArmada) | 🏁 | v0.0.2 |
 | 3 | GitHub Actions deploy to GitHub Pages | 🏁 | v0.0.3 |
 | 4 | Rust CLI, rumble filter, on-device transcription, tests, guides | 🏁 | v0.0.4 |
-| 5 | Environment check accepts rustup from any install location (macOS Homebrew rustup), CI green on Ubuntu, macOS and Windows | ⚙ | v0.0.5 |
+| 5 | Environment check accepts rustup from any install location (macOS Homebrew rustup), CI green on Ubuntu, macOS and Windows | 🏁 | v0.0.5 |
 | 6 | Tests run on the user's machine (required before any merge) | 🪬 | – |
 | 7 | Try recording, transcription and download on a real phone | 🪬 | – |
 
