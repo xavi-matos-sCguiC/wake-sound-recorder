@@ -1,0 +1,46 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: "Extra WAV to test, path in the repo (for example samples/sample.wav). Leave empty to skip."
+        required: false
+        default: ""
+      start:
+        description: "Trim start in seconds"
+        required: false
+        default: "0"
+      end:
+        description: "Trim end in seconds (empty = end of file)"
+        required: false
+        default: ""
+      highpass:
+        description: "Rumble filter in Hz for the alarm (0 = off)"
+        required: false
+        default: "0"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust from rustup (rule 23)
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Test
+        env:
+          TEST_IN: ${{ inputs.file }}
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          HP: ${{ inputs.highpass }}
+        run: make test TEST_IN="$TEST_IN" START="${START:-0}" END="$END" HP="${HP:-0}"

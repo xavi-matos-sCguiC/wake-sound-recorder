@@ -1,0 +1,41 @@
+{
+  "about": "Real-world recordings and what the analysis should find. Add a case whenever a new recording comes in (by you or by Claude). Paths are relative to the repo root. Each expect range is [min, max]; checklist_ok / checklist_fail list titles that must pass / must be flagged.",
+  "cases": [
+    {
+      "name": "First sample, raw (2026-12-11)",
+      "file": "samples/sample.wav",
+      "start": 0,
+      "expect": {
+        "length_s": [29.9, 30.1],
+        "pitch_hz": [50, 62],
+        "rms_db": [-16, -13],
+        "start_delay_s": [1.3, 1.6],
+        "checklist_ok": ["Good length", "Loud enough", "Clean, no clipping"],
+        "checklist_fail": ["Slow start", "Mostly bass"]
+      }
+    },
+    {
+      "name": "First sample, trimmed from 1.4 s",
+      "file": "samples/sample.wav",
+      "start": 1.4,
+      "expect": {
+        "length_s": [28.5, 28.7],
+        "start_delay_s": [0, 0.5],
+        "checklist_ok": ["Starts right away"],
+        "checklist_fail": ["Mostly bass"]
+      }
+    },
+    {
+      "name": "First sample as an alarm with the rumble filter",
+      "file": "samples/sample.wav",
+      "start": 1.4,
+      "alarm": { "highpass": 150, "fade": 5, "loop": 30 },
+      "expect_alarm": {
+        "length_s": [29.9, 30.1],
+        "peak_db": [-1.2, -0.8],
+        "bass_share": [0, 0.6],
+        "checklist_ok": ["Cuts through", "Clean, no clipping"]
+      }
+    }
+  ]
+}

@@ -17,6 +17,26 @@ Setting it as an alarm:
 
 Microphone access needs a secure (https) address, which GitHub Pages provides.
 
+Speech in a recording can be transcribed on the page, on your device (Whisper, about 40 MB downloaded the first time).
+
+## Command-line tool (Linux, macOS, Windows)
+
+```sh
+make setup                                             # installs rustup if missing (rule 23)
+make process IN=samples/sample.wav START=1.4 HP=150   # report, JSON, spectrogram, alarm WAV in out/
+make test                                              # unit tests + every case in tests/cases.json
+make test TEST_IN=my.wav START=1 HP=150                # also test your own recording
+```
+
+Every build runs `scripts/check-env.sh` first. On a problem, it prints a readable line and an `ENV_ERROR code=… found=… expected=… fix=…` line, then stops.
+
+On GitHub, **Actions › Tests › Run workflow** runs the tests on Ubuntu, macOS and Windows, with optional fields for your own file, trim and rumble filter.
+
+## Guides
+
+- [Recording and processing real-world audio](docs/GUIDE-audio.md): capture tips, the pipeline, transcription, frequency charts, what phones capture well, and whether speakers are also microphones
+- [Rust to the web (WebAssembly), C, and mobile](docs/GUIDE-rust-web-c-mobile.md)
+
 ## Hosting on your own server (HostArmada, Ubuntu)
 
 The whole app is one static file, `index.html`, with no build step and no server code. It works the same on desktop and mobile browsers.

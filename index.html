@@ -108,6 +108,31 @@ input[type=range]{width:100%;height:44px;accent-color:var(--sun)}
 </div></section>
 
 <style>
+.tx{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:12px}
+.txrow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.txrow label{display:grid;gap:4px;font-size:14px;font-weight:500}
+#txgo{background:var(--plum);color:#fbe9df;border-color:var(--plum)}
+#txbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}#txbar i{display:block;height:100%;width:0;background:var(--coral);transition:width .2s}
+#txout{white-space:pre-wrap;font-size:17px;min-height:2em;margin:0}
+#txseg{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:15px}
+#txseg b{font:600 14px "Chakra Petch",sans-serif;color:var(--coral);margin-right:8px;white-space:nowrap}
+</style>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What's being said</h2>
+  <div class="tx">
+    <div class="txrow">
+      <label>Language<select id="txlang"><option value="">Detect automatically</option><option value="english">English</option><option value="spanish">Spanish</option><option value="portuguese">Portuguese</option><option value="french">French</option></select></label>
+      <button id="txgo" disabled>Transcribe speech</button>
+      <button id="txcopy" hidden>Copy text</button>
+    </div>
+    <div id="txbar" hidden><i></i></div>
+    <div id="txstat" class="note">Transcribes the trimmed part on your device with the Whisper speech model. The first time, it downloads about 40 MB, then it's cached. No audio leaves your device.</div>
+    <p id="txout"></p>
+    <ul id="txseg"></ul>
+  </div>
+</div></section>
+
+<style>
 .prep{background:var(--card);border:2px solid var(--ink);border-radius:20px;padding:18px;display:grid;gap:14px}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
 .opts label{display:grid;gap:4px;font-size:14px;font-weight:500}
@@ -122,6 +147,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--sun)}
   <div class="prep">
     <div class="opts">
       <label class="chk"><input type="checkbox" id="norm" checked>Make it as loud as it can go cleanly</label>
+      <label class="chk"><input type="checkbox" id="hp">Cut rumble below 150 Hz (helps phone speakers)</label>
       <label>Fade in<select id="fade"><option value="0">No fade, start at full volume</option><option value="2">2 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds (gentle)</option></select></label>
       <label>Loop to fill<select id="loop"><option value="0">Don't loop</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option></select></label>
     </div>
@@ -198,10 +224,12 @@ function verdict(){const a=an,L=[];
  L.push(a.lead>.5?['warn','Slow start',a.lead.toFixed(2)+' s of near-silence before the sound. Drag the start handle right.']:['ok','Starts right away','The sound begins within half a second.']);
  const r=db(a.rms);L.push(r<-26?['warn','On the quiet side','Average '+fmtDb(r)+'. Keep "as loud as it can go cleanly" on; it adds about '+Math.max(0,a.gain).toFixed(0)+' dB.']:['ok','Loud enough','Average '+fmtDb(r)+'.']);
  L.push(a.clip>.001?['warn','Some distortion',(a.clip*100).toFixed(2)+'% of samples hit the ceiling. Re-recording a bit farther from the mic will sound cleaner.']:['ok','Clean, no clipping','Nothing hits the ceiling.']);
- const c=a.cen;L.push(a.share[0]>.6?['warn','Mostly bass','Phone speakers barely play below 300 Hz, so this may sound weak on your phone.']:c<800?['warn','Soft and warm','Brightness '+(c/1000).toFixed(2)+' kHz. Gentle, but might not cut through deep sleep.']:c>5000?['warn','Very bright','Brightness '+(c/1000).toFixed(1)+' kHz. Effective, but may feel harsh; a fade-in helps.']:['ok','Cuts through','Most energy sits where ears are most sensitive (1–5 kHz).']);
+ const c=a.cen;L.push(a.share[0]>.6?['warn','Mostly bass','Phone speakers barely play below 300 Hz, so this may sound weak on your phone. Tick "Cut rumble" below.']:c<800?['warn','Soft and warm','Brightness '+(c/1000).toFixed(2)+' kHz. Gentle, but might not cut through deep sleep.']:c>5000?['warn','Very bright','Brightness '+(c/1000).toFixed(1)+' kHz. Effective, but may feel harsh; a fade-in helps.']:['ok','Cuts through','Most energy sits where ears are most sensitive (1–5 kHz).']);
  $('verdict').innerHTML=L.map(([k,t,d])=>`<li class="${k==='warn'?'warn':''}"><strong>${t}</strong><span class="note">${d}</span></li>`).join('')}
 
-function render(){const a=an;if(!a)return null;const seg=a.seg,len=seg.length,target=Math.max(len,Math.round(+$('loop').value*sr)),out=new Float32Array(target),ed=Math.min(Math.floor(.005*sr),len>>2);
+function highpass(x,fc){const w=2*Math.PI*fc/sr,cs=Math.cos(w),al=Math.sin(w)/(2*.7071),a0=1+al,b0=(1+cs)/2/a0,b1=-(1+cs)/a0,b2=b0,a1=-2*cs/a0,a2=(1-al)/a0,y=Float32Array.from(x);
+ for(let p=0;p<2;p++){let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<y.length;i++){const x0=y[i],o=b0*x0+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x0;y2=y1;y1=o;y[i]=o}}return y}
+function render(){const a=an;if(!a)return null;const seg=$('hp').checked?highpass(a.seg,150):a.seg,len=seg.length,target=Math.max(len,Math.round(+$('loop').value*sr)),out=new Float32Array(target),ed=Math.min(Math.floor(.005*sr),len>>2);
  for(let o=0;o<target;o+=len){for(let i=0;i<len&&o+i<target;i++){let v=seg[i];if(i<ed)v*=i/ed;else if(i>len-ed)v*=(len-i)/ed;out[o+i]=v}}
  let pk=0;for(let i=0;i<target;i++){const v=Math.abs(out[i]);if(v>pk)pk=v}
  const g=$('norm').checked&&pk>0?.891/pk:1,fd=Math.floor(+$('fade').value*sr);
@@ -234,7 +262,7 @@ async function load(blob,name){stop();$('status').textContent='Reading '+name+'�
  catch(err){$('status').textContent="Couldn't read that audio. Record again, or choose an MP3, M4A or WAV file.";return}
  sr=buf.sampleRate;mono=new Float32Array(buf.length);for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++)mono[i]+=d[i]/buf.numberOfChannels}
  const d=+buf.duration.toFixed(2);sel=[0,d];['ts','te'].forEach(id=>{$(id).max=d;$(id).disabled=false});$('ts').value=0;$('te').value=d;$('tsv').textContent='0.00 s';$('tev').textContent=d.toFixed(2)+' s';
- $('wempty').hidden=true;$('status').textContent='Loaded: '+name;['play','save'].forEach(id=>$(id).disabled=false);drawWave();analyze()}
+ $('wempty').hidden=true;$('status').textContent='Loaded: '+name;['play','save','txgo'].forEach(id=>$(id).disabled=false);drawWave();analyze()}
 
 function onTrim(){let s=+$('ts').value,t=+$('te').value;if(t-s<.2){if(this.id==='ts')s=Math.max(0,t-.2);else t=Math.min(buf.duration,s+.2);$('ts').value=s;$('te').value=t}
  sel=[s,t];$('tsv').textContent=s.toFixed(2)+' s';$('tev').textContent=t.toFixed(2)+' s';drawWave();clearTimeout(timer);timer=setTimeout(analyze,250)}
@@ -246,8 +274,33 @@ $('stop').addEventListener('click',stop);
 
 $('save').addEventListener('click',()=>{const out=render();if(!out)return;const u=URL.createObjectURL(wav(out)),l=document.createElement('a');l.href=u;l.download='wake-sound.wav';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('outinfo').textContent='Saved wake-sound.wav to your downloads.'});
 
+window.wakeAudio=()=>an?{seg:an.seg,sr}:null;
 const ro2=new ResizeObserver(()=>{drawWave();if(an){drawSpectrogram(an.seg);drawSpectrum(an.avg,an.pf)}});ro2.observe($('wfig'));
 }
+</script>
+<script type="module">
+const $=id=>document.getElementById(id);
+const TFX='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+let asr=null,busy=false;
+function to16k(x,sr){if(sr===16000)return x;const r=sr/16000,n=Math.floor(x.length/r),o=new Float32Array(n);for(let i=0;i<n;i++){const a=Math.floor(i*r),b=Math.min(x.length,Math.floor((i+1)*r));let s=0;for(let j=a;j<b;j++)s+=x[j];o[i]=b>a?s/(b-a):x[a]||0}return o}
+const stat=t=>{$('txstat').textContent=t},bar=p=>{$('txbar').hidden=p==null;if(p!=null)$('txbar').firstElementChild.style.width=Math.max(2,Math.min(100,p))+'%'};
+const mmss=s=>s==null?'…':Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+$('txgo').addEventListener('click',async()=>{
+ const a=window.wakeAudio&&window.wakeAudio();if(!a||busy)return;busy=true;$('txgo').disabled=true;$('txout').textContent='';$('txseg').innerHTML='';$('txcopy').hidden=true;
+ try{
+  if(!asr){stat('Loading the speech model…');bar(0);
+   const {pipeline}=await import(TFX);
+   asr=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny',{dtype:'q8',progress_callback:p=>{if(p.status==='progress_total'){bar(p.progress);stat('Downloading the speech model: '+(p.loaded/1048576).toFixed(1)+' of '+(p.total/1048576).toFixed(1)+' MB')}}})}
+  bar(null);stat('Listening… this can take a little while on a phone.');
+  const lang=$('txlang').value,opt={chunk_length_s:30,stride_length_s:5,return_timestamps:true,task:'transcribe'};if(lang)opt.language=lang;
+  const r=await asr(to16k(a.seg,a.sr),opt);
+  const text=(r.text||'').trim();
+  $('txout').textContent=text||'No speech was found in this part of the sound.';
+  for(const c of r.chunks||[]){const li=document.createElement('li'),b=document.createElement('b');b.textContent=mmss(c.timestamp[0])+'–'+mmss(c.timestamp[1]);li.append(b,document.createTextNode((c.text||'').trim()));$('txseg').append(li)}
+  $('txcopy').hidden=!text;stat(text?'Done. Non-speech sounds can produce odd words, so double-check short results.':'Done.');
+ }catch(e){bar(null);stat("Transcription couldn't run here: "+(e&&e.message?e.message:'unknown error')+'. Check your connection for the first download, then try again.')}
+ busy=false;$('txgo').disabled=false});
+$('txcopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('txout').textContent);$('txcopy').textContent='Copied'}catch(e){$('txcopy').textContent='Copy failed'}setTimeout(()=>{$('txcopy').textContent='Copy text'},1500)});
 </script>
 </body>
 </html>
