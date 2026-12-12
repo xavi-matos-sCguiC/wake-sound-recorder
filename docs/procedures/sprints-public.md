@@ -16,6 +16,9 @@ name always carries its dates:
 - **Late:** the 16th to the last day of the month, for example
   "Late December 2026 (December 16 to 31)".
 
+The halves follow the calendar only. They don't line up with the
+two-week work sprints: a note covers whatever was finished between its dates.
+
 Write the name and its dates together every time, in notes, plans and
 commit notes, so a reader never has to work out which weeks are meant.
 
@@ -55,7 +58,7 @@ retrospective. Those are kept privately.
 - Plan 2b, Task 4: Restart recovery for the task queue
 
 ## Versions
-- v0.0.3
+- 0.0.3
 
 ## Next
 Early January 2027 (January 1 to 15)

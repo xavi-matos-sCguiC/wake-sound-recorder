@@ -3,7 +3,7 @@
 How commits are written in this public repository, by maintainers and
 contributors alike. The goal is a history anyone can read top to bottom and
 know which part of the system changed, which feature it was for, and what
-state the work is in.
+state the work is in. The maintainer is Xavier Matos (Xaví).
 
 This is the public version of the procedure. If this repository is ever made
 private, follow "Changing this repository's visibility" below.
@@ -63,7 +63,8 @@ A failed test goes in the same block, with its name and the reason if known:
    `Plan N, Task M: Task name`. The numbered plans are in this repository's
    docs folder. If the work isn't in a plan yet, it gets added to the plan
    before it's committed; contributors can ask a maintainer to do this on
-   the pull request.
+   the pull request. A repository with no plan yet gets Plan 1 written,
+   with a task for the work, before its next commit.
 2. **Notes:** detailed notes on what was done and why, in full sentences.
    Name files, functions and settings where it helps a reader find them.
    Say what was left out on purpose.
@@ -87,6 +88,8 @@ Rules for the states:
 
 - 🏁 goes on the last commit of a plan task, as its own line:
   `🏁 Plan 1, Task 3 complete`.
+- A plan task that only changes docs is marked ✅, not 🏁, because it gets
+  no version of its own (see "Versions and tags").
 - 🔮 means a maintainer reviewed the change, whoever wrote it, and said so
   on the pull request or in the commit. 🪬 means it still waits for that
   review.
@@ -99,7 +102,8 @@ Rules for the states:
 ## Versions and tags
 
 - Versions follow semantic versioning: `<major>.<minor>.<bug>`.
-- Every version change gets a git tag, for example `v0.0.2`.
+- Every version change gets a git tag. Tags are the plain version, with
+  no `v` in front: `0.0.2`.
 - We stay at major 0 for now.
 - Until tests cover all functionality, each new version is a bug-number
   increase only: 0.0.1, then 0.0.2, and so on.
@@ -107,6 +111,8 @@ Rules for the states:
   reaches main, tag it with the next version.
 - A fix made between finished tasks gets no version of its own. It is
   included in the next finished task's version.
+- A plan task that only changes docs gets no version of its own. It is
+  counted in the next code task's version.
 - If the repository keeps its version number in a file (such as
   Cargo.toml or package.json), update it in the 🏁 commit itself, so the tag
   and the file agree.
@@ -115,8 +121,14 @@ Rules for the states:
 
 - Nothing reaches main, by a merge or a direct push, until the change has
   tests written for it. A pull request includes the tests for its change.
-- Before a merge, a maintainer runs the tests on their own machines.
-- The results go in the Status block: ✅ for a pass and 💥 for a failure.
+- A change to docs only needs no new tests, unless it changes a procedure
+  that existing tests check. Then those tests change in the same commit.
+  Docs that only describe future work need no test changes.
+- Before a merge, the maintainer runs the tests on their own machine, and
+  on a second machine where possible. A GitHub Actions run counts as that
+  second run, and stands in for tests the second machine can't run.
+- The results go in the Status block: ✅ for a pass and 💥 for a failure,
+  naming where each run happened.
 
 ## Credit and authorship
 
@@ -124,7 +136,9 @@ Rules for the states:
 - Credit for contributors, frameworks and tools, and the list of
   copyrights, copylefts and other intellectual property, goes in
   `CONTRIBUTIONS.md` at the top of the repository.
-- Commits are authored under the contributor's own name and email.
+- Commits are authored under the contributor's own name and email. The
+  maintainer's commits use `Xavier Matos <matos.xav+github@gmail.com>`.
+  Older commits keep the emails they were made with.
 
 ## History
 
@@ -143,6 +157,8 @@ Rules for the states:
    real run.
 4. Check this repository is still public on GitHub. If it has been made
    private, follow "Changing this repository's visibility" below.
+5. Maintainers: check the author is
+   `Xavier Matos <matos.xav+github@gmail.com>`.
 
 ## Changing this repository's visibility
 
@@ -159,7 +175,8 @@ order.
    `CLAUDE.md` or the README.
 4. **Sprint notes:** published Early and Late notes can stay. From the next
    sprint on, notes follow the private procedure and use sprint numbers.
-5. **Commit and check:** commit the swap as
+5. **Commit and check:** set this clone's author email to the private
+   address named in `commit-messages.md`, commit the swap as
    `Docs / Procedures: Switch to the private procedures`, and confirm GitHub
    shows the repository as private.
 
