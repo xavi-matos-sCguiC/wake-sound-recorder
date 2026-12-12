@@ -61,10 +61,12 @@ A failed test goes in the same block, with its name and the reason if known:
 
 1. **Plan line:** which plan and task the commit belongs to, as
    `Plan N, Task M: Task name`. The numbered plans are in this repository's
-   docs folder. If the work isn't in a plan yet, it gets added to the plan
-   before it's committed; contributors can ask a maintainer to do this on
-   the pull request. A repository with no plan yet gets Plan 1 written,
-   with a task for the work, before its next commit.
+   docs folder. Plan 0 is the standing upkeep plan: procedures, docs and
+   housekeeping that aren't product work. Product plans start at Plan 1.
+   If the work isn't in a plan yet, it gets added to the plan before it's
+   committed; contributors can ask a maintainer to do this on the pull
+   request. A repository with no product plan yet gets Plan 1 written,
+   with a task for the work, before its next product commit.
 2. **Notes:** detailed notes on what was done and why, in full sentences.
    Name files, functions and settings where it helps a reader find them.
    Say what was left out on purpose.
